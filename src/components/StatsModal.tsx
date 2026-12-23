@@ -13,6 +13,7 @@ interface StatsModalProps {
   stats: StatsStore;
   colorblind: boolean;
   onClose: () => void;
+  onStartDaily: () => void;
   onNextCategory: () => void;
   onPlayPractice: () => void;
   onToast: (msg: string) => void;
@@ -37,6 +38,7 @@ export function StatsModal({
   stats,
   colorblind,
   onClose,
+  onStartDaily,
   onNextCategory,
   onPlayPractice,
   onToast
@@ -95,6 +97,7 @@ export function StatsModal({
   };
 
   const finished = round.status !== 'playing';
+  const isTutorialComplete = round.mode === 'tutorial' && round.status === 'won';
 
   return (
     <AnimatePresence>
@@ -128,11 +131,13 @@ export function StatsModal({
                   {round.mode === 'daily' ? `DAILY #${puzzleNumber}` : 'PRACTICE'} · {category.shortName.toUpperCase()}
                 </p>
                 <h2 id="stats-modal-title" className="text-xl font-extrabold text-white">
-                  {finished
-                    ? round.status === 'won'
-                      ? 'Chain Complete!'
-                      : 'Out of Attempts'
-                    : 'Statistics'}
+                  {isTutorialComplete
+                    ? 'Tutorial Complete!'
+                    : finished
+                      ? round.status === 'won'
+                        ? 'Chain Complete!'
+                        : 'Out of Attempts'
+                      : 'Statistics'}
                 </h2>
               </div>
               <button
@@ -148,6 +153,13 @@ export function StatsModal({
             {/* Completed Round Summary */}
             {finished && (
               <div className="mt-4 rounded-xl border border-studio-border bg-studio-bg p-3.5 text-center">
+                {isTutorialComplete && (
+                  <p className="mb-3 text-xs leading-relaxed text-slate-300">
+                    You just practiced every Relay Grid rule: <strong className="text-teal-300">Relay Lock</strong>,{' '}
+                    <strong className="text-amber-300">Chain-Steering</strong>, duplicate letters, and{' '}
+                    <strong className="text-rose-300">Chain Break</strong>!
+                  </p>
+                )}
                 <span className="font-mono text-[10px] font-bold tracking-[0.18em] text-studio-muted">
                   SECRET WORD
                 </span>
@@ -283,19 +295,33 @@ export function StatsModal({
 
             {/* Actions */}
             <div className="mt-4 grid gap-2">
-              {finished && (
+              {isTutorialComplete ? (
                 <button
                   type="button"
-                  onClick={handleShare}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition active:scale-[0.98] ${
-                    colorblind
-                      ? 'bg-[#F97316] hover:bg-orange-400'
-                      : 'bg-[#14B8A6] hover:bg-teal-400'
-                  }`}
+                  onClick={() => {
+                    onStartDaily();
+                    onClose();
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-400 py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition hover:bg-teal-300 active:scale-[0.98]"
                 >
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? 'COPIED TO CLIPBOARD' : 'SHARE RESULTS'}
+                  <span>PLAY TODAY&apos;S DAILY PUZZLE</span>
+                  <ArrowRight className="h-4 w-4" />
                 </button>
+              ) : (
+                finished && (
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition active:scale-[0.98] ${
+                      colorblind
+                        ? 'bg-[#F97316] hover:bg-orange-400'
+                        : 'bg-[#14B8A6] hover:bg-teal-400'
+                    }`}
+                  >
+                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {copied ? 'COPIED TO CLIPBOARD' : 'SHARE RESULTS'}
+                  </button>
+                )
               )}
 
               <div className="grid grid-cols-2 gap-2">

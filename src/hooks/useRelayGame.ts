@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORIES, CATEGORY_MAP } from '../data/categories';
+import { TUTORIAL_CATEGORY_ID, TUTORIAL_STEPS, TUTORIAL_TARGET } from '../data/tutorial';
 import { hasValidContinuation, isValidGuessWord } from '../data/validGuesses';
 import type {
   AppSettings,
@@ -138,7 +139,10 @@ export function useRelayGame() {
   const [categoryId, setCategoryId] = useLocalStorage<CategoryId>(LAST_CATEGORY_KEY, 'daily-mix');
   const [mode, setMode] = useState<GameMode>('daily');
 
-  const category = CATEGORY_MAP[categoryId] ?? CATEGORIES[0];
+  const category =
+    mode === 'tutorial'
+      ? CATEGORY_MAP[TUTORIAL_CATEGORY_ID]
+      : CATEGORY_MAP[categoryId] ?? CATEGORIES[0];
 
   const [round, setRound] = useState<SavedRoundState>(() =>
     loadOrCreateRound({
@@ -162,6 +166,28 @@ export function useRelayGame() {
 
   // Sync round whenever dateKey, categoryId, or mode changes
   useEffect(() => {
+    if (mode === 'tutorial') {
+      const tutRound: SavedRoundState = {
+        dateKey: schedule.dateKey,
+        categoryId: TUTORIAL_CATEGORY_ID,
+        mode: 'tutorial',
+        target: TUTORIAL_TARGET,
+        rows: [],
+        status: 'playing',
+        hardMode: false,
+        chainBreaksLeft: 1,
+        chainBreakActive: false,
+        score: 0,
+        recordedStats: false
+      };
+      setRound(tutRound);
+      setCurrentInput('');
+      setRevealingRow(null);
+      setShakingRow(null);
+      setShowConfetti(false);
+      return;
+    }
+
     const loaded = loadOrCreateRound({
       dateKey: schedule.dateKey,
       puzzleNumber: schedule.puzzleNumber,
@@ -176,8 +202,9 @@ export function useRelayGame() {
     setShowConfetti(false);
   }, [schedule.dateKey, schedule.puzzleNumber, categoryId, mode, settings.hardModeDefault]);
 
-  // Persist current round per (dateKey, categoryId, mode)
+  // Persist current round per (dateKey, categoryId, mode) — skip Tutorial mode
   useEffect(() => {
+    if (round.mode === 'tutorial') return;
     const key = roundStorageKey(round.dateKey, round.categoryId, round.mode);
     writeStorageJson(key, round);
   }, [round]);
@@ -204,7 +231,13 @@ export function useRelayGame() {
     ? round.rows[round.rows.length - 1].word[WORD_LENGTH - 1]
     : null;
 
-  const canToggleHardMode = round.rows.length === 0 && round.status === 'playing';
+  const canToggleHardMode =
+    round.mode !== 'tutorial' && round.rows.length === 0 && round.status === 'playing';
+
+  const tutorialStep =
+    round.mode === 'tutorial' && round.status === 'playing'
+      ? TUTORIAL_STEPS[round.rows.length] ?? null
+      : null;
 
   const canUseChainBreak =
     round.status === 'playing' &&
@@ -212,7 +245,8 @@ export function useRelayGame() {
     round.rows.length > 0 &&
     round.chainBreaksLeft > 0 &&
     !round.chainBreakActive &&
-    revealingRow === null;
+    revealingRow === null &&
+    (round.mode !== 'tutorial' || Boolean(tutorialStep?.requiresChainBreak));
 
   const keyboardMap = useMemo(() => buildKeyboardStatusMap(round.rows), [round.rows]);
 
@@ -369,6 +403,25 @@ export function useRelayGame() {
       return;
     }
 
+    // In Guided Tutorial mode, keep the player on the curated step-by-step path
+    if (round.mode === 'tutorial' && tutorialStep) {
+      if (tutorialStep.requiresChainBreak && !round.chainBreakActive) {
+        triggerShake(rowIdx);
+        showToast('First tap Chain Break (1) to shatter the lock!', 2200);
+        sound.playInvalid();
+        return;
+      }
+      if (guess !== tutorialStep.word) {
+        triggerShake(rowIdx);
+        showToast(
+          `For this tutorial step, try ${tutorialStep.word} (or tap Fill ${tutorialStep.word})`,
+          2200
+        );
+        sound.playInvalid();
+        return;
+      }
+    }
+
     if (!isValidGuessWord(guess)) {
       triggerShake(rowIdx);
       showToast('Not in word list');
@@ -481,6 +534,26 @@ export function useRelayGame() {
     recordStats
   ]);
 
+  const fillTutorialStep = useCallback(() => {
+    if (round.mode !== 'tutorial' || round.status !== 'playing' || revealingRow !== null) return;
+    if (!tutorialStep) return;
+
+    if (tutorialStep.requiresChainBreak && !round.chainBreakActive) {
+      activateChainBreak();
+      setCurrentInput(tutorialStep.word);
+      showToast(`Chain shattered! Press ENTER to submit ${tutorialStep.word}`, 1900);
+      return;
+    }
+
+    sound.playKey(false);
+    setCurrentInput(tutorialStep.word);
+    showToast(`Press ENTER to test ${tutorialStep.word}`, 1500);
+  }, [round.mode, round.status, round.chainBreakActive, revealingRow, tutorialStep, activateChainBreak, sound, showToast]);
+
+  const startTutorial = useCallback(() => {
+    setMode('tutorial');
+  }, []);
+
   const startNewPracticeWord = useCallback(() => {
     setMode('practice');
     const fresh = buildFreshRound({
@@ -500,8 +573,9 @@ export function useRelayGame() {
   }, [schedule.dateKey, schedule.puzzleNumber, category, settings.hardModeDefault, round.target]);
 
   const selectCategory = useCallback((nextId: CategoryId) => {
+    if (mode === 'tutorial') setMode('daily');
     setCategoryId(nextId);
-  }, [setCategoryId]);
+  }, [mode, setCategoryId]);
 
   const selectNextUnfinishedCategory = useCallback(() => {
     const currentIdx = CATEGORIES.findIndex(c => c.id === categoryId);
@@ -541,6 +615,9 @@ export function useRelayGame() {
     typeLetter,
     backspace,
     submitGuess,
+    startTutorial,
+    tutorialStep,
+    fillTutorialStep,
     startNewPracticeWord,
     revealingRow,
     shakingRow,

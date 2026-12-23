@@ -1,4 +1,6 @@
-import { Lock, Unlink, Zap } from 'lucide-react';
+import { Lock, Sparkles, Unlink, Zap } from 'lucide-react';
+import type { TutorialStep } from '../data/tutorial';
+import { TUTORIAL_STEPS } from '../data/tutorial';
 import type { Category, SavedRoundState } from '../types';
 import { MAX_ATTEMPTS, WORD_LENGTH } from '../utils/evaluateGuess';
 import { ChainConnector } from './ChainConnector';
@@ -14,6 +16,8 @@ interface GameBoardProps {
   shakingRow: number | null;
   colorblind: boolean;
   showConfetti: boolean;
+  tutorialStep: TutorialStep | null;
+  onFillTutorialStep: () => void;
   onActivateChainBreak: () => void;
 }
 
@@ -35,9 +39,12 @@ export function GameBoard({
   shakingRow,
   colorblind,
   showConfetti,
+  tutorialStep,
+  onFillTutorialStep,
   onActivateChainBreak
 }: GameBoardProps) {
   const activeRowIndex = round.rows.length;
+  const highlightChainBreak = Boolean(tutorialStep?.requiresChainBreak && !round.chainBreakActive);
 
   return (
     <div className="relative flex w-full flex-col items-center">
@@ -58,6 +65,45 @@ export function GameBoard({
               }
             />
           ))}
+        </div>
+      )}
+
+      {/* Visual Guided Tutorial Coach Banner */}
+      {tutorialStep && (
+        <div className="mb-2 w-full max-w-[348px] rounded-xl border border-sky-400/45 bg-gradient-to-br from-sky-500/15 via-studio-surface to-teal-500/10 px-3 py-2 shadow-lg">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-extrabold tracking-wider text-sky-300">
+              <Sparkles className="h-3 w-3 shrink-0" />
+              {tutorialStep.badge}
+            </span>
+            <button
+              type="button"
+              onClick={onFillTutorialStep}
+              className="shrink-0 rounded-md border border-teal-400/50 bg-teal-500/20 px-2 py-0.5 font-mono text-[10.5px] font-extrabold text-teal-200 transition hover:bg-teal-500/30 active:scale-95"
+            >
+              {highlightChainBreak ? `Break & Fill ${tutorialStep.word}` : `Fill ${tutorialStep.word}`}
+            </button>
+          </div>
+          <p className="mt-1 text-[11.5px] leading-snug text-slate-100">
+            {tutorialStep.instruction}
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] text-slate-400">{tutorialStep.visualTip}</span>
+            <div className="flex shrink-0 gap-1" aria-hidden="true">
+              {TUTORIAL_STEPS.map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 w-3 rounded-full transition-colors ${
+                    idx < round.rows.length
+                      ? 'bg-teal-400'
+                      : idx === round.rows.length
+                        ? 'bg-sky-300'
+                        : 'bg-slate-700'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -88,11 +134,13 @@ export function GameBoard({
                     : 'Chain Break already used'
             }
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-bold transition ${
-              canUseChainBreak
-                ? 'cursor-pointer border-rose-400/55 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 active:scale-95'
-                : round.chainBreakActive
-                  ? 'border-rose-400/60 bg-rose-500/25 text-rose-100'
-                  : 'cursor-not-allowed border-studio-border bg-studio-surface/60 text-slate-500'
+              highlightChainBreak
+                ? 'animate-pulse cursor-pointer border-rose-400 bg-rose-500/30 text-white ring-2 ring-rose-400/60'
+                : canUseChainBreak
+                  ? 'cursor-pointer border-rose-400/55 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 active:scale-95'
+                  : round.chainBreakActive
+                    ? 'border-rose-400/60 bg-rose-500/25 text-rose-100'
+                    : 'cursor-not-allowed border-studio-border bg-studio-surface/60 text-slate-500'
             }`}
           >
             {round.chainBreakActive ? (
@@ -114,7 +162,7 @@ export function GameBoard({
       <div
         role="grid"
         aria-label="Relay Grid 6 by 5 letter grid"
-        className="w-full max-w-[322px] sm:max-w-[336px]"
+        className={`w-full ${tutorialStep ? 'max-w-[280px] sm:max-w-[296px]' : 'max-w-[322px] sm:max-w-[336px]'}`}
       >
         {Array.from({ length: MAX_ATTEMPTS }, (_, r) => {
           const submitted = round.rows[r];

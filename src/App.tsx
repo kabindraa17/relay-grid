@@ -104,6 +104,8 @@ export default function App() {
             shakingRow={game.shakingRow}
             colorblind={game.settings.colorblind}
             showConfetti={game.showConfetti}
+            tutorialStep={game.tutorialStep}
+            onFillTutorialStep={game.fillTutorialStep}
             onActivateChainBreak={game.activateChainBreak}
           />
         </main>
@@ -135,6 +137,7 @@ export default function App() {
         stats={game.stats}
         colorblind={game.settings.colorblind}
         onClose={() => setOpenModal(null)}
+        onStartDaily={() => game.setMode('daily')}
         onNextCategory={game.selectNextUnfinishedCategory}
         onPlayPractice={game.startNewPracticeWord}
         onToast={game.showToast}
@@ -143,6 +146,7 @@ export default function App() {
       <HowToPlayModal
         open={openModal === 'howto'}
         colorblind={game.settings.colorblind}
+        onStartTutorial={game.startTutorial}
         onClose={() => setOpenModal(null)}
       />
 

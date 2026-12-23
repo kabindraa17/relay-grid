@@ -1,6 +1,7 @@
 import {
   BarChart3,
   ChevronDown,
+  GraduationCap,
   HelpCircle,
   Settings,
   Volume2,
@@ -83,9 +84,20 @@ export function Header({
           </h1>
           <span
             className="mt-0.5 inline-block font-mono text-[10px] font-bold tracking-[0.15em]"
-            style={{ color: mode === 'daily' ? category.accent : '#F59E0B' }}
+            style={{
+              color:
+                mode === 'daily'
+                  ? category.accent
+                  : mode === 'tutorial'
+                    ? '#38BDF8'
+                    : '#F59E0B'
+            }}
           >
-            {mode === 'daily' ? `DAILY #${puzzleNumber}` : 'PRACTICE MODE'}
+            {mode === 'daily'
+              ? `DAILY #${puzzleNumber}`
+              : mode === 'tutorial'
+                ? 'GUIDED TUTORIAL'
+                : 'PRACTICE MODE'}
           </span>
         </div>
 
@@ -137,7 +149,7 @@ export function Header({
         </button>
 
         <div
-          className="inline-grid grid-cols-2 rounded-full border border-studio-border bg-studio-surface p-0.5 text-[11px] font-bold"
+          className="inline-flex items-center gap-0.5 rounded-full border border-studio-border bg-studio-surface p-0.5 text-[11px] font-bold"
           role="group"
           aria-label="Game mode"
         >
@@ -164,6 +176,19 @@ export function Header({
             }`}
           >
             Practice
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('tutorial')}
+            aria-pressed={mode === 'tutorial'}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition ${
+              mode === 'tutorial'
+                ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/50'
+                : 'text-sky-300/90 hover:bg-sky-500/10 hover:text-sky-200'
+            }`}
+          >
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Tutorial</span>
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 export type LetterStatus = 'correct' | 'present' | 'absent';
 
-export type GameMode = 'daily' | 'practice';
+export type GameMode = 'daily' | 'practice' | 'tutorial';
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 

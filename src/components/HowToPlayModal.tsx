@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Lock, Unlink, X, Zap } from 'lucide-react';
+import { GraduationCap, Lock, Unlink, X, Zap } from 'lucide-react';
 
 interface HowToPlayModalProps {
   open: boolean;
   colorblind: boolean;
+  onStartTutorial: () => void;
   onClose: () => void;
 }
 
-export function HowToPlayModal({ open, colorblind, onClose }: HowToPlayModalProps) {
+export function HowToPlayModal({ open, colorblind, onStartTutorial, onClose }: HowToPlayModalProps) {
   const correctBg = colorblind ? 'bg-[#F97316] text-slate-950' : 'bg-[#14B8A6] text-slate-950';
   const presentBg = colorblind ? 'bg-[#38BDF8] text-slate-950' : 'bg-[#F59E0B] text-slate-950';
 
@@ -128,13 +129,26 @@ export function HowToPlayModal({ open, colorblind, onClose }: HowToPlayModalProp
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-4 w-full rounded-xl bg-teal-400 py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition hover:bg-teal-300 active:scale-[0.98]"
-            >
-              START CHAINING
-            </button>
+            <div className="mt-4 grid gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onStartTutorial();
+                  onClose();
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-400 py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition hover:bg-sky-300 active:scale-[0.98]"
+              >
+                <GraduationCap className="h-4 w-4" />
+                PLAY VISUAL TUTORIAL
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full rounded-xl border border-studio-border bg-studio-surface-2 py-2.5 font-mono text-xs font-bold tracking-wider text-slate-200 transition hover:border-slate-500 active:scale-[0.98]"
+              >
+                BACK TO GAME
+              </button>
+            </div>
           </motion.div>
         </motion.div>
       )}
