@@ -121,7 +121,9 @@ export function buildShareText({
   const title =
     mode === 'daily'
       ? `Relay Grid #${puzzleNumber} • ${category.shortName} ${category.emoji}`
-      : `Relay Grid (Practice) • ${category.shortName} ${category.emoji}`;
+      : mode === 'endless'
+        ? `Relay Grid (Endless ∞) • ${category.shortName} ${category.emoji}`
+        : `Relay Grid (Practice) • ${category.shortName} ${category.emoji}`;
 
   const modeLine = `${hardMode ? '⚡ Hard Mode' : 'Normal Mode'} — ${won ? rows.length : 'X'}/${MAX_ATTEMPTS}${won ? ` (${score} pts)` : ''}`;
 

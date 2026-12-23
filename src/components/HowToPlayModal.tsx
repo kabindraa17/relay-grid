@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { GraduationCap, Lock, Unlink, X, Zap } from 'lucide-react';
+import { GraduationCap, Infinity as InfinityIcon, Lock, Unlink, X, Zap } from 'lucide-react';
 
 interface HowToPlayModalProps {
   open: boolean;
@@ -118,7 +118,13 @@ export function HowToPlayModal({ open, colorblind, onStartTutorial, onClose }: H
               <p className="flex items-start gap-2">
                 <Unlink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                 <span>
-                  <strong className="text-slate-200">1× Chain Break:</strong> Shatter the padlock once per game (Normal Mode) to start a row with any letter.
+                  <strong className="text-slate-200">1× Chain Break (Row 4+):</strong> Unlocks after your 3rd guess in Normal Mode—shatter the padlock once to start a row with any letter.
+                </span>
+              </p>
+              <p className="flex items-start gap-2">
+                <InfinityIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-400" />
+                <span>
+                  <strong className="text-slate-200">Endless Mode:</strong> Zero Chain Breaks! Every solved word locks its last letter into Row 1 of the next word—see how long you can keep the chain unbroken.
                 </span>
               </p>
               <p className="flex items-start gap-2">

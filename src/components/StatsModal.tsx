@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Clock, Copy, Flame, RotateCcw, Trophy, X, Zap } from 'lucide-react';
+import { ArrowRight, Check, Clock, Copy, Flame, Infinity as InfinityIcon, RotateCcw, Trophy, X, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { Category, SavedRoundState, StatBucket, StatsStore } from '../types';
 import { MAX_ATTEMPTS, buildShareText } from '../utils/evaluateGuess';
@@ -14,6 +14,7 @@ interface StatsModalProps {
   colorblind: boolean;
   onClose: () => void;
   onStartDaily: () => void;
+  onContinueEndless: () => void;
   onNextCategory: () => void;
   onPlayPractice: () => void;
   onToast: (msg: string) => void;
@@ -39,6 +40,7 @@ export function StatsModal({
   colorblind,
   onClose,
   onStartDaily,
+  onContinueEndless,
   onNextCategory,
   onPlayPractice,
   onToast
@@ -98,6 +100,8 @@ export function StatsModal({
 
   const finished = round.status !== 'playing';
   const isTutorialComplete = round.mode === 'tutorial' && round.status === 'won';
+  const isEndlessFinished = round.mode === 'endless' && finished;
+  const nextCarryLetter = round.target[round.target.length - 1];
 
   return (
     <AnimatePresence>
@@ -126,18 +130,29 @@ export function StatsModal({
               <div>
                 <p
                   className="font-mono text-[10px] font-bold tracking-[0.18em]"
-                  style={{ color: category.accent }}
+                  style={{ color: round.mode === 'endless' ? '#A78BFA' : category.accent }}
                 >
-                  {round.mode === 'daily' ? `DAILY #${puzzleNumber}` : 'PRACTICE'} · {category.shortName.toUpperCase()}
+                  {round.mode === 'daily'
+                    ? `DAILY #${puzzleNumber}`
+                    : round.mode === 'endless'
+                      ? `ENDLESS CHAIN · BEST ${stats.bestEndlessChain ?? 0}`
+                      : round.mode === 'tutorial'
+                        ? 'GUIDED TUTORIAL'
+                        : 'PRACTICE'}{' '}
+                  · {category.shortName.toUpperCase()}
                 </p>
                 <h2 id="stats-modal-title" className="text-xl font-extrabold text-white">
                   {isTutorialComplete
                     ? 'Tutorial Complete!'
-                    : finished
+                    : isEndlessFinished
                       ? round.status === 'won'
-                        ? 'Chain Complete!'
-                        : 'Out of Attempts'
-                      : 'Statistics'}
+                        ? `Chain #${round.endlessStreak ?? 1} Unbroken!`
+                        : `Chain Ended (${round.endlessStreak ?? 0} solved)`
+                      : finished
+                        ? round.status === 'won'
+                          ? 'Chain Complete!'
+                          : 'Out of Attempts'
+                        : 'Statistics'}
                 </h2>
               </div>
               <button
@@ -158,6 +173,12 @@ export function StatsModal({
                     You just practiced every Relay Grid rule: <strong className="text-teal-300">Relay Lock</strong>,{' '}
                     <strong className="text-amber-300">Chain-Steering</strong>, duplicate letters, and{' '}
                     <strong className="text-rose-300">Chain Break</strong>!
+                  </p>
+                )}
+                {isEndlessFinished && round.status === 'won' && (
+                  <p className="mb-3 text-xs leading-relaxed text-violet-200">
+                    Unbroken chain! Your next word starts with Row 1 locked on{' '}
+                    <strong className="font-mono text-teal-300">🔒 {nextCarryLetter}</strong>.
                   </p>
                 )}
                 <span className="font-mono text-[10px] font-bold tracking-[0.18em] text-studio-muted">
@@ -307,6 +328,33 @@ export function StatsModal({
                   <span>PLAY TODAY&apos;S DAILY PUZZLE</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
+              ) : isEndlessFinished ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onContinueEndless();
+                      onClose();
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-400 py-3 font-mono text-xs font-extrabold tracking-wider text-slate-950 transition hover:bg-violet-300 active:scale-[0.98]"
+                  >
+                    <InfinityIcon className="h-4 w-4" />
+                    <span>
+                      {round.status === 'won'
+                        ? `CONTINUE CHAIN (🔒 ${nextCarryLetter})`
+                        : 'START NEW ENDLESS CHAIN'}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-studio-border bg-studio-surface-2 py-2.5 font-mono text-xs font-bold tracking-wider text-white transition hover:border-slate-500 active:scale-[0.98]"
+                  >
+                    {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {copied ? 'COPIED TO CLIPBOARD' : 'SHARE RESULTS'}
+                  </button>
+                </>
               ) : (
                 finished && (
                   <button

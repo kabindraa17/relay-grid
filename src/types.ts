@@ -1,6 +1,6 @@
 export type LetterStatus = 'correct' | 'present' | 'absent';
 
-export type GameMode = 'daily' | 'practice' | 'tutorial';
+export type GameMode = 'daily' | 'endless' | 'practice' | 'tutorial';
 
 export type GameStatus = 'playing' | 'won' | 'lost';
 
@@ -51,6 +51,9 @@ export interface SavedRoundState {
   hardMode: boolean;
   chainBreaksLeft: number;
   chainBreakActive: boolean;
+  /** In Endless Mode, carries the final letter of the previous solved word into Row 1 Col 1. */
+  carryLetter?: string | null;
+  endlessStreak?: number;
   score: number;
   recordedStats: boolean;
 }
@@ -68,6 +71,7 @@ export interface StatBucket {
 export interface StatsStore {
   overall: StatBucket;
   byCategory: Partial<Record<CategoryId, StatBucket>>;
+  bestEndlessChain?: number;
 }
 
 export interface AppSettings {

@@ -3,6 +3,7 @@ import {
   ChevronDown,
   GraduationCap,
   HelpCircle,
+  Infinity as InfinityIcon,
   Settings,
   Volume2,
   VolumeX,
@@ -88,16 +89,20 @@ export function Header({
               color:
                 mode === 'daily'
                   ? category.accent
-                  : mode === 'tutorial'
-                    ? '#38BDF8'
-                    : '#F59E0B'
+                  : mode === 'endless'
+                    ? '#A78BFA'
+                    : mode === 'tutorial'
+                      ? '#38BDF8'
+                      : '#F59E0B'
             }}
           >
             {mode === 'daily'
               ? `DAILY #${puzzleNumber}`
-              : mode === 'tutorial'
-                ? 'GUIDED TUTORIAL'
-                : 'PRACTICE MODE'}
+              : mode === 'endless'
+                ? 'ENDLESS · UNBROKEN'
+                : mode === 'tutorial'
+                  ? 'GUIDED TUTORIAL'
+                  : 'PRACTICE MODE'}
           </span>
         </div>
 
@@ -135,12 +140,12 @@ export function Header({
         </div>
       </div>
 
-      {/* Second Row: Category Selector Pill + Daily/Practice Switcher */}
-      <div className="mt-2 flex items-center justify-between gap-2">
+      {/* Second Row: Category Selector Pill + Mode Switcher */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
         <button
           type="button"
           onClick={onOpenCategories}
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-full border bg-studio-surface px-3 py-1 text-xs font-semibold text-slate-100 transition hover:bg-studio-surface-2 active:scale-[0.98]"
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-full border bg-studio-surface px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:bg-studio-surface-2 active:scale-[0.98]"
           style={{ borderColor: `${category.accent}66` }}
         >
           <CategoryIcon name={category.icon} className="h-3.5 w-3.5 shrink-0" style={{ color: category.accent }} />
@@ -157,7 +162,7 @@ export function Header({
             type="button"
             onClick={() => onModeChange('daily')}
             aria-pressed={mode === 'daily'}
-            className={`rounded-full px-2.5 py-0.5 transition ${
+            className={`rounded-full px-2 py-0.5 transition ${
               mode === 'daily'
                 ? 'bg-teal-500/20 text-teal-300'
                 : 'text-studio-muted hover:text-white'
@@ -167,9 +172,23 @@ export function Header({
           </button>
           <button
             type="button"
+            onClick={() => onModeChange('endless')}
+            aria-pressed={mode === 'endless'}
+            title="Endless Mode — zero Chain Breaks, unbroken chain across words"
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition ${
+              mode === 'endless'
+                ? 'bg-violet-500/25 text-violet-200 ring-1 ring-violet-400/50'
+                : 'text-violet-300/90 hover:bg-violet-500/10 hover:text-violet-200'
+            }`}
+          >
+            <InfinityIcon className="h-3.5 w-3.5" />
+            <span>Endless</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onModeChange('practice')}
             aria-pressed={mode === 'practice'}
-            className={`rounded-full px-2.5 py-0.5 transition ${
+            className={`rounded-full px-2 py-0.5 transition ${
               mode === 'practice'
                 ? 'bg-amber-500/20 text-amber-300'
                 : 'text-studio-muted hover:text-white'
@@ -181,14 +200,14 @@ export function Header({
             type="button"
             onClick={() => onModeChange('tutorial')}
             aria-pressed={mode === 'tutorial'}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 transition ${
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 transition ${
               mode === 'tutorial'
                 ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400/50'
                 : 'text-sky-300/90 hover:bg-sky-500/10 hover:text-sky-200'
             }`}
           >
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>Tutorial</span>
+            <span className="hidden min-[380px]:inline">Tutorial</span>
           </button>
         </div>
       </div>

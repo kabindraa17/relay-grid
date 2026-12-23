@@ -138,6 +138,7 @@ export default function App() {
         colorblind={game.settings.colorblind}
         onClose={() => setOpenModal(null)}
         onStartDaily={() => game.setMode('daily')}
+        onContinueEndless={game.continueEndlessChain}
         onNextCategory={game.selectNextUnfinishedCategory}
         onPlayPractice={game.startNewPracticeWord}
         onToast={game.showToast}

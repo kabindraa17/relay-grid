@@ -42,6 +42,9 @@ function emptyBucket(): StatBucket {
 }
 
 function roundStorageKey(dateKey: string, categoryId: CategoryId, mode: GameMode): string {
+  if (mode === 'endless') {
+    return `relay_grid_endless::${categoryId}`;
+  }
   return `relay_grid_round::${dateKey}::${categoryId}::${mode}`;
 }
 
@@ -51,7 +54,9 @@ function buildFreshRound({
   category,
   mode,
   hardMode,
-  excludeWord = ''
+  excludeWord = '',
+  carryLetter = null,
+  endlessStreak = 0
 }: {
   dateKey: string;
   puzzleNumber: number;
@@ -59,11 +64,15 @@ function buildFreshRound({
   mode: GameMode;
   hardMode: boolean;
   excludeWord?: string;
+  carryLetter?: string | null;
+  endlessStreak?: number;
 }): SavedRoundState {
   const target =
     mode === 'daily'
       ? getDailyWordForCategory(category, puzzleNumber)
       : getRandomPracticeWord(category, excludeWord);
+
+  const noChainBreaks = hardMode || mode === 'endless';
 
   return {
     dateKey,
@@ -73,8 +82,10 @@ function buildFreshRound({
     rows: [],
     status: 'playing',
     hardMode,
-    chainBreaksLeft: hardMode ? 0 : 1,
+    chainBreaksLeft: noChainBreaks ? 0 : 1,
     chainBreakActive: false,
+    carryLetter: mode === 'endless' ? carryLetter : null,
+    endlessStreak: mode === 'endless' ? endlessStreak : 0,
     score: 0,
     recordedStats: false
   };
@@ -95,9 +106,10 @@ function loadOrCreateRound({
 }): SavedRoundState {
   const key = roundStorageKey(dateKey, category.id, mode);
   const saved = readStorageJson<SavedRoundState | null>(key, null);
+  const dateMatches = mode === 'endless' || saved?.dateKey === dateKey;
   if (
     saved &&
-    saved.dateKey === dateKey &&
+    dateMatches &&
     saved.categoryId === category.id &&
     saved.mode === mode &&
     typeof saved.target === 'string' &&
@@ -115,8 +127,11 @@ function loadOrCreateRound({
 }
 
 function deriveInitialInput(round: SavedRoundState): string {
-  if (round.status !== 'playing' || round.rows.length === 0 || round.chainBreakActive) {
+  if (round.status !== 'playing' || round.chainBreakActive) {
     return '';
+  }
+  if (round.rows.length === 0) {
+    return round.mode === 'endless' && round.carryLetter ? round.carryLetter : '';
   }
   const prevWord = round.rows[round.rows.length - 1].word;
   return prevWord[WORD_LENGTH - 1];
@@ -224,11 +239,16 @@ export function useRelayGame() {
   }, []);
 
   // Whether Column 1 of the active row is currently Relay-locked
+  // (Rows 2-6 normally, plus Row 1 in Endless Mode when carrying over from a solved word)
   const isRowLocked =
-    round.status === 'playing' && round.rows.length > 0 && !round.chainBreakActive;
+    round.status === 'playing' &&
+    !round.chainBreakActive &&
+    (round.rows.length > 0 || (round.mode === 'endless' && Boolean(round.carryLetter)));
 
   const lockedLetter = isRowLocked
-    ? round.rows[round.rows.length - 1].word[WORD_LENGTH - 1]
+    ? round.rows.length > 0
+      ? round.rows[round.rows.length - 1].word[WORD_LENGTH - 1]
+      : (round.carryLetter ?? null)
     : null;
 
   const canToggleHardMode =
@@ -239,10 +259,15 @@ export function useRelayGame() {
       ? TUTORIAL_STEPS[round.rows.length] ?? null
       : null;
 
+  // Chain Break only unlocks after the 3rd guess (Row 4+, i.e. rows.length >= 3),
+  // and is completely disabled in Hard Mode and Endless Mode (unbroken chain).
+  const chainBreakUnlockedByRow = round.rows.length >= 3;
+
   const canUseChainBreak =
     round.status === 'playing' &&
+    round.mode !== 'endless' &&
     !round.hardMode &&
-    round.rows.length > 0 &&
+    chainBreakUnlockedByRow &&
     round.chainBreaksLeft > 0 &&
     !round.chainBreakActive &&
     revealingRow === null &&
@@ -284,10 +309,11 @@ export function useRelayGame() {
     }
     setRound(prev => {
       const nextHard = !prev.hardMode;
+      const noBreaks = nextHard || prev.mode === 'endless';
       return {
         ...prev,
         hardMode: nextHard,
-        chainBreaksLeft: nextHard ? 0 : 1,
+        chainBreaksLeft: noBreaks ? 0 : 1,
         chainBreakActive: false
       };
     });
@@ -298,8 +324,15 @@ export function useRelayGame() {
 
   const activateChainBreak = useCallback(() => {
     if (!canUseChainBreak) {
-      if (round.hardMode) {
+      if (round.mode === 'endless') {
+        showToast('Endless Mode: the chain can never be broken!');
+        sound.playInvalid();
+      } else if (round.hardMode) {
         showToast('Chain Break is disabled in Hard Mode');
+        sound.playInvalid();
+      } else if (round.status === 'playing' && round.rows.length < 3) {
+        showToast('Chain Break unlocks after your 3rd guess (Row 4+)');
+        sound.playInvalid();
       }
       return;
     }
@@ -312,7 +345,7 @@ export function useRelayGame() {
     // Clear the locked Column 1 letter so player can type any starting letter
     setCurrentInput('');
     showToast('Chain broken! Start with any letter', 1700);
-  }, [canUseChainBreak, round.hardMode, showToast, sound]);
+  }, [canUseChainBreak, round.mode, round.hardMode, round.status, round.rows.length, showToast, sound]);
 
   const typeLetter = useCallback(
     (letter: string) => {
@@ -470,12 +503,19 @@ export function useRelayGame() {
       hardMode: round.hardMode,
       chainBreaksLeft: round.chainBreaksLeft
     });
+    const nextEndlessStreak =
+      round.mode === 'endless'
+        ? isWinningGuess
+          ? (round.endlessStreak ?? 0) + 1
+          : (round.endlessStreak ?? 0)
+        : 0;
 
     const updatedRound: SavedRoundState = {
       ...round,
       rows: nextRows,
       status: nextStatus,
       chainBreakActive: false,
+      endlessStreak: nextEndlessStreak,
       score: nextScore,
       recordedStats: round.recordedStats || (nextStatus !== 'playing' && round.mode === 'daily')
     };
@@ -500,7 +540,8 @@ export function useRelayGame() {
         setCurrentInput(guess[WORD_LENGTH - 1]);
         sound.playLockSnap();
       } else {
-        // Record Daily stats only (Practice doesn't affect Daily streaks)
+        // Record Daily stats only (Practice doesn't affect Daily streaks).
+        // For Endless Mode, persist the player's Best Unbroken Chain length.
         if (round.mode === 'daily' && !round.recordedStats) {
           recordStats({
             won: isWinningGuess,
@@ -509,6 +550,11 @@ export function useRelayGame() {
             catId: round.categoryId,
             dateKey: round.dateKey
           });
+        } else if (round.mode === 'endless' && isWinningGuess) {
+          setStats(prev => ({
+            ...prev,
+            bestEndlessChain: Math.max(prev.bestEndlessChain ?? 0, nextEndlessStreak)
+          }));
         }
 
         if (isWinningGuess) {
@@ -553,6 +599,43 @@ export function useRelayGame() {
   const startTutorial = useCallback(() => {
     setMode('tutorial');
   }, []);
+
+  const continueEndlessChain = useCallback(() => {
+    const won = round.mode === 'endless' && round.status === 'won';
+    const nextCarry = won ? round.target[WORD_LENGTH - 1] : null;
+    const nextStreak = won ? (round.endlessStreak ?? 0) : 0;
+
+    setMode('endless');
+    const fresh = buildFreshRound({
+      dateKey: schedule.dateKey,
+      puzzleNumber: schedule.puzzleNumber,
+      category,
+      mode: 'endless',
+      hardMode: settings.hardModeDefault,
+      excludeWord: round.target,
+      carryLetter: nextCarry,
+      endlessStreak: nextStreak
+    });
+    setRound(fresh);
+    setCurrentInput(nextCarry ?? '');
+    setRevealingRow(null);
+    setShakingRow(null);
+    setShowConfetti(false);
+    writeStorageJson(roundStorageKey(fresh.dateKey, fresh.categoryId, 'endless'), fresh);
+    if (nextCarry) {
+      sound.playLockSnap();
+    }
+  }, [
+    round.mode,
+    round.status,
+    round.target,
+    round.endlessStreak,
+    schedule.dateKey,
+    schedule.puzzleNumber,
+    category,
+    settings.hardModeDefault,
+    sound
+  ]);
 
   const startNewPracticeWord = useCallback(() => {
     setMode('practice');
@@ -618,6 +701,7 @@ export function useRelayGame() {
     startTutorial,
     tutorialStep,
     fillTutorialStep,
+    continueEndlessChain,
     startNewPracticeWord,
     revealingRow,
     shakingRow,

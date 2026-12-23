@@ -1,4 +1,4 @@
-import { Lock, Sparkles, Unlink, Zap } from 'lucide-react';
+import { Infinity as InfinityIcon, Lock, Sparkles, Unlink, Zap } from 'lucide-react';
 import type { TutorialStep } from '../data/tutorial';
 import { TUTORIAL_STEPS } from '../data/tutorial';
 import type { Category, SavedRoundState } from '../types';
@@ -114,7 +114,16 @@ export function GameBoard({
           <span>{category.shortName}</span>
         </span>
 
-        {round.hardMode ? (
+        {round.mode === 'endless' ? (
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full bg-violet-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-violet-200 ring-1 ring-violet-400/40"
+            title="Endless Mode: zero Chain Breaks—chain carries into every new word"
+          >
+            <InfinityIcon className="h-3.5 w-3.5 text-violet-300" />
+            <span>CHAIN #{(round.endlessStreak ?? 0) + (round.status === 'won' ? 0 : 1)}</span>
+            {round.carryLetter && <span className="text-teal-300">· 🔒{round.carryLetter}</span>}
+          </span>
+        ) : round.hardMode ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-300 ring-1 ring-amber-400/35">
             <Zap className="h-3 w-3" />
             HARD MODE
@@ -123,12 +132,12 @@ export function GameBoard({
           <button
             type="button"
             onClick={onActivateChainBreak}
-            disabled={!canUseChainBreak}
+            aria-disabled={!canUseChainBreak}
             title={
               canUseChainBreak
                 ? 'Shatter the Relay Lock for this turn and start with any letter'
-                : round.rows.length === 0
-                  ? 'Available from Row 2 onward'
+                : round.rows.length < 3
+                  ? 'Chain Break unlocks after your 3rd guess (Row 4+)'
                   : round.chainBreakActive
                     ? 'Chain Break active for this row'
                     : 'Chain Break already used'
@@ -140,13 +149,18 @@ export function GameBoard({
                   ? 'cursor-pointer border-rose-400/55 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 active:scale-95'
                   : round.chainBreakActive
                     ? 'border-rose-400/60 bg-rose-500/25 text-rose-100'
-                    : 'cursor-not-allowed border-studio-border bg-studio-surface/60 text-slate-500'
+                    : 'cursor-not-allowed border-studio-border bg-studio-surface/60 text-slate-400'
             }`}
           >
             {round.chainBreakActive ? (
               <>
                 <Unlink className="h-3 w-3" />
                 <span>CHAIN BROKEN</span>
+              </>
+            ) : round.chainBreaksLeft > 0 && round.rows.length < 3 ? (
+              <>
+                <Lock className="h-3 w-3" />
+                <span>Break · Row 4+</span>
               </>
             ) : (
               <>
@@ -199,8 +213,8 @@ export function GameBoard({
                   const status = submitted ? submitted.statuses[c] : undefined;
                   const tileLocked =
                     c === 0 &&
-                    r > 0 &&
-                    (submitted ? !submitted.usedChainBreak : isActive && isRowLocked);
+                    ((r === 0 && round.mode === 'endless' && Boolean(round.carryLetter)) ||
+                      (r > 0 && (submitted ? !submitted.usedChainBreak : isActive && isRowLocked)));
                   const tileBroken =
                     c === 0 &&
                     r > 0 &&
